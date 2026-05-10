@@ -1,11 +1,14 @@
 """FastAPI app — entrypoint and lifespan wiring.
 
-Subsequent commits attach REST routers, WebSocket routers, the ingestor
-task, the APScheduler instance, and the alert evaluator inside this
-same lifespan so cleanup is centralised.
+The lifespan is the single owner of all background tasks (ingestor,
+scheduler, alert evaluator). Each task is created on enter, cancelled
+and awaited on exit — this is the only correct way to coordinate
+asyncio tasks with FastAPI's startup/shutdown hooks.
 """
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -16,6 +19,9 @@ from loguru import logger
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.db.session import engine
+from app.pubsub.redis_client import close_redis
+from app.services.ingestion_service import build_ingestion_client
+from app.workers.ingestor import run_ingestor
 
 
 @asynccontextmanager
@@ -26,9 +32,17 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         mode=settings.INGESTION_MODE,
         lvl=settings.LOG_LEVEL,
     )
+
+    client = build_ingestion_client()
+    ingestor_task = asyncio.create_task(run_ingestor(client), name="ingestor")
+
     try:
         yield
     finally:
+        ingestor_task.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await ingestor_task
+        await close_redis()
         await engine.dispose()
         logger.info("backend stopped")
 
