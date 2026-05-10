@@ -16,6 +16,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
+from app.api.rest import tickers as tickers_router
 from app.core.config import settings
 from app.core.logging import configure_logging
 from app.db.session import engine
@@ -64,6 +65,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.include_router(tickers_router.router)
 
 
 @app.get("/health", tags=["meta"])
