@@ -1,7 +1,8 @@
 # Real-Time Trading Analytics Platform
 # Services are added per feature commit. Current set:
 #   - postgres (TimescaleDB)
-# Added in later commits: redis, backend, frontend.
+#   - backend (FastAPI)
+# Added in later commits: redis, frontend.
 
 services:
   postgres:
@@ -14,17 +15,33 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-trading}
     ports:
       # Exposed for ad-hoc psql / GUI access during development.
-      # In a real deployment this would not be published.
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      # pg_isready is fast and avoids creating connections from healthcheck.
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-trading} -d ${POSTGRES_DB:-trading}"]
       interval: 5s
       timeout: 5s
       retries: 10
       start_period: 10s
+
+  backend:
+    build:
+      context: ./backend
+    container_name: trading-backend
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      # Override the DSN host since `localhost` from .env wouldn't resolve
+      # to the postgres container. Keeps .env useful both inside compose
+      # and for ad-hoc host-side scripts (e.g. seed.py) that hit 5432.
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-trading}:${POSTGRES_PASSWORD:-trading}@postgres:5432/${POSTGRES_DB:-trading}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
 
 volumes:
   postgres_data:

@@ -1,10 +1,15 @@
-# Database & migrations only at this stage. Additional deps (FastAPI,
-# Redis, ingestion, scheduler, etc.) are appended in subsequent commits
-# alongside the code that needs them.
+# Web stack
+fastapi==0.115.0
+uvicorn[standard]==0.32.0
 
+# Database & migrations
 sqlalchemy[asyncio]==2.0.36
 asyncpg==0.30.0
 alembic==1.13.3
 psycopg2-binary==2.9.10  # alembic falls back to a sync driver in some paths
 
+# Config / logging
+pydantic==2.9.2
+pydantic-settings==2.6.0
 python-dotenv==1.0.1
+loguru==0.7.2
