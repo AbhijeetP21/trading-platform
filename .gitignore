@@ -1,0 +1,69 @@
+# ===== Python =====
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Test / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.cache
+coverage.xml
+*.cover
+.hypothesis/
+
+# Mypy / Ruff
+.mypy_cache/
+.ruff_cache/
+.dmypy.json
+
+# ===== Node / Frontend =====
+node_modules/
+frontend/dist/
+frontend/build/
+.npm
+.eslintcache
+*.tsbuildinfo
+.parcel-cache/
+
+# Vite
+.vite/
+
+# ===== Docker volumes (host-mounted) =====
+postgres_data/
+redis_data/
+
+# ===== Env / Secrets =====
+.env
+.env.local
+.env.*.local
+*.pem
+
+# ===== Logs =====
+*.log
+logs/
+
+# ===== Editors / OS =====
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== Alembic offline output =====
+backend/alembic/versions/__pycache__/

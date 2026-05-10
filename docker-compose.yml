@@ -1,0 +1,5 @@
+# Real-Time Trading Analytics Platform
+# Full service set is added incrementally per feature commit.
+# Final services: postgres (timescaledb), redis, backend, frontend.
+
+services: {}
