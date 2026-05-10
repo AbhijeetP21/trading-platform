@@ -1,0 +1,10 @@
+# Database & migrations only at this stage. Additional deps (FastAPI,
+# Redis, ingestion, scheduler, etc.) are appended in subsequent commits
+# alongside the code that needs them.
+
+sqlalchemy[asyncio]==2.0.36
+asyncpg==0.30.0
+alembic==1.13.3
+psycopg2-binary==2.9.10  # alembic falls back to a sync driver in some paths
+
+python-dotenv==1.0.1
