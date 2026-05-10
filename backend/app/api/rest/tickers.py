@@ -11,7 +11,9 @@ from app.api.deps import RedisDep, SessionDep
 from app.core.constants import SECTOR_MAP, TICKERS
 from app.pubsub.channels import quote_cache_key
 from app.repositories.tick_repo import fetch_ohlcv
+from app.schemas.orderbook import OrderBook
 from app.schemas.tick import OHLCVBar, TickerInfo, TickResponse
+from app.services import orderbook_service
 
 router = APIRouter(prefix="/api/tickers", tags=["tickers"])
 
@@ -78,3 +80,22 @@ async def get_history(
     return await fetch_ohlcv(
         session, sym, _INTERVAL_TO_BUCKET[interval], from_, to
     )
+
+
+@router.get("/{symbol}/orderbook", response_model=OrderBook)
+async def get_orderbook(symbol: str) -> OrderBook:
+    """Latest in-memory order-book snapshot.
+
+    Returns 503 until the orderbook worker has processed at least one
+    tick for the symbol — the cache fills within ~250ms of startup.
+    """
+    sym = symbol.upper()
+    if sym not in TICKERS:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, f"unknown symbol: {symbol}")
+    book = orderbook_service.get_book(sym)
+    if book is None:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "order book not yet populated; retry shortly",
+        )
+    return book
