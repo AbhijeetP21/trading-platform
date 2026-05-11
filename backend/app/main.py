@@ -16,8 +16,10 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from loguru import logger
 
+from app.api.rest import portfolios as portfolios_router
 from app.api.rest import tickers as tickers_router
 from app.api.ws import orderbook as ws_orderbook_router
+from app.api.ws import portfolio as ws_portfolio_router
 from app.api.ws import ticks as ws_ticks_router
 from app.core.config import settings
 from app.core.logging import configure_logging
@@ -77,8 +79,10 @@ app.add_middleware(
 
 
 app.include_router(tickers_router.router)
+app.include_router(portfolios_router.router)
 app.include_router(ws_ticks_router.router)
 app.include_router(ws_orderbook_router.router)
+app.include_router(ws_portfolio_router.router)
 
 
 @app.get("/health", tags=["meta"])
