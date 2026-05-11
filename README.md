@@ -49,6 +49,20 @@ trading-platform/
 See [docs/architecture.md](docs/architecture.md) for the full design rationale,
 data flow, and design-decision justifications.
 
+## Tests
+
+```bash
+cd backend
+pip install -r requirements.txt
+pytest                              # all tests
+pytest --cov=app --cov-report=term  # with coverage
+```
+
+The unit-test suite covers the business-logic modules — risk metrics
+(VaR / Sharpe / MaxDD / Beta), portfolio P&L, alert evaluators, and
+the simulator — to a high coverage bar. Integration tests against the
+live stack run via `docker compose up` and direct HTTP/WS calls.
+
 ## Implementation Status
 
 This README is updated as each feature lands. See `docs/architecture.md`

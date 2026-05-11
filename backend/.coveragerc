@@ -1,0 +1,25 @@
+[run]
+source = app
+branch = True
+omit =
+    app/main.py
+    app/__init__.py
+    app/*/__init__.py
+    app/db/models/*
+    app/ingestion/alpaca_client.py
+    app/api/ws/*
+    app/api/rest/*
+    app/workers/*
+    app/pubsub/redis_client.py
+
+[report]
+precision = 2
+show_missing = True
+exclude_lines =
+    pragma: no cover
+    raise NotImplementedError
+    if TYPE_CHECKING:
+    if __name__ == .__main__.:
+
+[html]
+directory = htmlcov
