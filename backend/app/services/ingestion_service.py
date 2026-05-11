@@ -21,14 +21,18 @@ def build_ingestion_client() -> IngestionClient:
                 "— falling back to MarketSimulator"
             )
             return MarketSimulator()
-        # Lazy import: AlpacaClient module ships in commit 12; keep this
-        # factory importable until then.
+        # Lazy import + lazy construction. The AlpacaClient module
+        # imports alpaca-py inside __init__, so either step can raise
+        # ImportError if the package isn't installed (host-side runs
+        # without the full requirements set, etc.). Both paths
+        # downgrade to the simulator rather than crash the lifespan.
         try:
             from app.ingestion.alpaca_client import AlpacaClient
-        except ImportError:
+            return AlpacaClient()
+        except ImportError as exc:
             logger.warning(
-                "alpaca client module not available — falling back to MarketSimulator"
+                "alpaca client unavailable ({e}) — falling back to "
+                "MarketSimulator", e=exc,
             )
             return MarketSimulator()
-        return AlpacaClient()
     return MarketSimulator()

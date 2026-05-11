@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { type FormEvent, useEffect, useState } from "react";
 
 import { createAlert, deleteAlert, listAlerts } from "@/api/rest";
 import type { Alert, AlertCondition } from "@/types";
@@ -23,7 +23,7 @@ export default function AlertsPanel() {
     refresh();
   }, []);
 
-  const submit = async (e: React.FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     const payload: Parameters<typeof createAlert>[0] = {
       symbol,

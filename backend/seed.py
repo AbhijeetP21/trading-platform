@@ -72,9 +72,20 @@ async def _load_historical_ohlcv() -> None:
 
         for symbol in TICKERS:
             try:
-                bars = yf.download(
-                    symbol, period="30d", interval="1d",
-                    progress=False, auto_adjust=True,
+                # multi_level_index=False keeps columns flat
+                # (Open/High/Low/Close/Volume) — newer yfinance returns
+                # a MultiIndex by default which would break row["Open"].
+                # asyncio.to_thread keeps the sync yf.download off the
+                # event loop so the rest of the seed (and any logging)
+                # stays responsive.
+                bars = await asyncio.to_thread(
+                    yf.download,
+                    symbol,
+                    period="30d",
+                    interval="1d",
+                    progress=False,
+                    auto_adjust=True,
+                    multi_level_index=False,
                 )
             except Exception as exc:  # noqa: BLE001
                 logger.warning(

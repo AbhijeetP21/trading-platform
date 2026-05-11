@@ -6,6 +6,8 @@ overruns the next tick, APScheduler coalesces so we don't pile up.
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from loguru import logger
 
@@ -48,8 +50,9 @@ def create_scheduler() -> AsyncIOScheduler:
         # collapse them into one run.
         max_instances=1,
         coalesce=True,
-        # Kick off the first run shortly after startup rather than
-        # waiting a full minute.
-        next_run_time=None,
+        # Run once immediately on scheduler start; subsequent runs follow
+        # the 60s interval. Default (next_run_time=None) would wait a
+        # full minute before the first pass.
+        next_run_time=datetime.now(),
     )
     return sched

@@ -64,7 +64,11 @@ services:
     container_name: trading-frontend
     restart: unless-stopped
     depends_on:
-      - backend
+      # Wait for backend to be healthy (i.e. past seed and serving
+      # /health) before exposing the SPA, so nginx never proxies to
+      # a backend that's still bootstrapping.
+      backend:
+        condition: service_healthy
     ports:
       # Nginx serves the built SPA on :80 in-container; published on
       # :5173 to match the dev-server port mentioned in the README.

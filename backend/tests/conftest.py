@@ -5,6 +5,16 @@ Integration tests (commit 13) plug in a DB fixture on top.
 """
 from __future__ import annotations
 
+import os
+
+# Set a stub DATABASE_URL *before* any app.* import. Pydantic Settings
+# fails at import time if DATABASE_URL is missing, which would break
+# test collection — the URL itself is never connected to in unit tests.
+os.environ.setdefault(
+    "DATABASE_URL",
+    "postgresql+asyncpg://stub:stub@stub:5432/stub",
+)
+
 import numpy as np
 import pytest
 
