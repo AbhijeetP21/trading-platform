@@ -1,9 +1,6 @@
 # Real-Time Trading Analytics Platform
-# Services are added per feature commit. Current set:
-#   - postgres (TimescaleDB)
-#   - redis
-#   - backend (FastAPI)
-# Added in later commits: frontend.
+# Full stack: postgres (timescaledb) + redis + backend + frontend.
+# Single `docker compose up --build` brings everything live.
 
 services:
   postgres:
@@ -33,8 +30,6 @@ services:
       - "6379:6379"
     volumes:
       - redis_data:/data
-    # appendonly yes: persistent AOF so a restart doesn't drop the
-    # 5-second quote cache mid-demo.
     command: ["redis-server", "--appendonly", "yes"]
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
@@ -51,6 +46,8 @@ services:
     env_file:
       - .env
     environment:
+      # Defensive overrides so .env values that point at localhost still
+      # work when the container is on the compose network.
       DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER:-trading}:${POSTGRES_PASSWORD:-trading}@postgres:5432/${POSTGRES_DB:-trading}
       REDIS_URL: redis://redis:6379/0
     depends_on:
@@ -60,6 +57,18 @@ services:
         condition: service_healthy
     ports:
       - "8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: trading-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      # Nginx serves the built SPA on :80 in-container; published on
+      # :5173 to match the dev-server port mentioned in the README.
+      - "5173:80"
 
 volumes:
   postgres_data:
