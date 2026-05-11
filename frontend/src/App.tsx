@@ -7,22 +7,25 @@ import OrderBook from "@/components/OrderBook";
 import PortfolioPanel from "@/components/PortfolioPanel";
 import RiskPanel from "@/components/RiskPanel";
 import AlertsPanel from "@/components/AlertsPanel";
+import { useTickStream } from "@/hooks/useTickStream";
+import { useAlertStream } from "@/hooks/useAlertStream";
+
+const ALL_TICKERS = [
+  "AAPL", "MSFT", "GOOGL", "AMZN", "NVDA",
+  "META", "TSLA", "JPM", "GS", "SPY",
+];
 
 type BottomTab = "portfolio" | "risk" | "alerts";
 
-/**
- * 5-region grid:
- *   ┌─────────────────────────────────────────────┐
- *   │                  TopBar                     │
- *   ├──────────┬──────────────────────┬───────────┤
- *   │ Watchlist│        Chart         │ OrderBook │
- *   ├──────────┴──────────────────────┴───────────┤
- *   │   Portfolio | Risk | Alerts  (tabbed)        │
- *   └─────────────────────────────────────────────┘
- */
 export default function App() {
   const [symbol, setSymbol] = useState<string>("AAPL");
   const [tab, setTab] = useState<BottomTab>("portfolio");
+
+  // Live streams scoped to the App (so navigating tabs doesn't churn
+  // sockets). Watchlist + sparklines come from these.
+  useTickStream(ALL_TICKERS);
+  // Toasts for triggered alerts.
+  useAlertStream();
 
   return (
     <div className="h-full grid grid-rows-[44px_minmax(0,1fr)_280px] bg-bg text-text">

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip } from "recharts";
 
 import { getPortfolioPnL, listPortfolios } from "@/api/rest";
+import { openWS } from "@/api/ws";
 import type { Portfolio, PortfolioPnL } from "@/types";
 
 const SLICE_COLORS = [
@@ -39,16 +40,16 @@ export default function PortfolioPanel() {
   useEffect(() => {
     if (selected === null) return;
     let cancelled = false;
-    const fetchIt = () =>
-      getPortfolioPnL(selected).then(
-        (p) => !cancelled && setPnL(p),
-      );
-    fetchIt();
-    // Refresh until WS lands in commit 16.
-    const t = setInterval(fetchIt, 1000);
+    // Seed via REST so the table renders immediately; WS then streams
+    // updates on every tick of any held symbol.
+    getPortfolioPnL(selected).then((p) => !cancelled && setPnL(p));
+    const handle = openWS<PortfolioPnL>(
+      `/ws/portfolio/${selected}`,
+      (p) => !cancelled && setPnL(p),
+    );
     return () => {
       cancelled = true;
-      clearInterval(t);
+      handle.close();
     };
   }, [selected]);
 

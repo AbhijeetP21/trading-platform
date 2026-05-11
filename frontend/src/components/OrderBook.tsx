@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 
 import { getOrderBook } from "@/api/rest";
+import { openWS } from "@/api/ws";
 import type { OrderBook as OB, OrderBookLevel } from "@/types";
 
 interface Props {
@@ -12,9 +13,7 @@ function maxSize(book: OB): number {
   return Math.max(1, ...all);
 }
 
-function Row({
-  level, max, side,
-}: {
+function Row({ level, max, side }: {
   level: OrderBookLevel;
   max: number;
   side: "bid" | "ask";
@@ -25,10 +24,12 @@ function Row({
   return (
     <div className="relative grid grid-cols-2 text-xs font-mono px-2 py-0.5">
       <div
-        className={"absolute inset-y-0 right-0 " + barColor}
+        className={"absolute inset-y-0 " + barColor}
         style={{
           width: `${widthPct}%`,
-          ...(side === "bid" ? { right: 0 } : { left: 0, right: "auto" }),
+          right: side === "bid" ? 0 : "auto",
+          left: side === "ask" ? 0 : "auto",
+          transition: "width 100ms ease-out",
         }}
       />
       <span className={"relative " + textColor}>{level.price.toFixed(2)}</span>
@@ -39,23 +40,25 @@ function Row({
 
 export default function OrderBook({ symbol }: Props) {
   const [book, setBook] = useState<OB | null>(null);
-  const [err, setErr] = useState<string | null>(null);
 
-  // Initial fetch. Live updates land in commit 16 (WS).
   useEffect(() => {
     let cancelled = false;
-    setErr(null);
     setBook(null);
-    const fetchIt = () =>
-      getOrderBook(symbol)
-        .then((b) => !cancelled && setBook(b))
-        .catch(() => !cancelled && setErr("awaiting feed…"));
-    fetchIt();
-    // Poll every 500ms until WS lands.
-    const t = setInterval(fetchIt, 500);
+
+    // Seed with REST so the panel isn't blank during the first ~250ms
+    // before the first WS message arrives.
+    getOrderBook(symbol)
+      .then((b) => !cancelled && setBook(b))
+      .catch(() => {
+        /* worker hasn't populated the symbol yet; WS will arrive shortly */
+      });
+
+    const handle = openWS<OB>(`/ws/orderbook/${symbol}`, (b) => {
+      if (!cancelled) setBook(b);
+    });
     return () => {
       cancelled = true;
-      clearInterval(t);
+      handle.close();
     };
   }, [symbol]);
 
@@ -65,7 +68,7 @@ export default function OrderBook({ symbol }: Props) {
         <div className="text-xs uppercase text-muted tracking-wider mb-2">
           Order Book
         </div>
-        <div className="text-muted text-xs">{err ?? "loading…"}</div>
+        <div className="text-muted text-xs">awaiting feed…</div>
       </div>
     );
   }
@@ -77,13 +80,11 @@ export default function OrderBook({ symbol }: Props) {
         Order Book — {book.symbol}
       </div>
       <div className="flex-1 overflow-auto">
-        {/* asks descending so best ask is closest to spread row */}
         {[...book.asks].reverse().map((lv, i) => (
           <Row key={`a-${i}`} level={lv} max={max} side="ask" />
         ))}
         <div className="text-center text-xs text-muted py-1 border-y border-border">
-          spread{" "}
-          {(book.asks[0].price - book.bids[0].price).toFixed(2)}
+          spread {(book.asks[0].price - book.bids[0].price).toFixed(2)}
         </div>
         {book.bids.map((lv, i) => (
           <Row key={`b-${i}`} level={lv} max={max} side="bid" />
