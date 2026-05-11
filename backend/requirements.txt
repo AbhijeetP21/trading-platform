@@ -24,6 +24,10 @@ apscheduler==3.10.4
 numpy==2.1.2
 pandas==2.2.3
 
+# Market data
+alpaca-py==0.34.1
+yfinance==0.2.49
+
 # Testing
 pytest==8.3.3
 pytest-asyncio==0.24.0
