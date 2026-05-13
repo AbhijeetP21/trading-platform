@@ -67,3 +67,7 @@ desktop.ini
 
 # ===== Alembic offline output =====
 backend/alembic/versions/__pycache__/
+
+# ===== Local audit artefacts (ProjectMaid, etc.) =====
+projectmaid-report/
+.projectmaid/
