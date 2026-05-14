@@ -84,7 +84,10 @@ app = FastAPI(
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
-    allow_credentials=True,
+    # allow_credentials must stay False until cookie-based auth is
+    # introduced — pairing credentials with a permissive CORS posture
+    # is the recipe for accidental session disclosure.
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )
