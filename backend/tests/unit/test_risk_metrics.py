@@ -1,11 +1,16 @@
-"""Unit tests for the four pure risk-math functions."""
+"""Unit tests for the four pure risk-math functions.
+
+Imports directly from :mod:`app.services.risk_metrics` (the post-split
+location). The same names are re-exported from
+:mod:`app.services.risk_service` for backward compatibility.
+"""
 from __future__ import annotations
 
 import math
 
 import numpy as np
 
-from app.services.risk_service import (
+from app.services.risk_metrics import (
     beta,
     max_drawdown,
     sharpe_ratio,

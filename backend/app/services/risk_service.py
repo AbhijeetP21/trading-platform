@@ -1,15 +1,10 @@
-"""Risk metrics: VaR, Sharpe, Max Drawdown, Beta.
+"""Risk orchestrator — fetches daily closes, calls the pure-math
+functions in ``risk_metrics``, packages the result into ``RiskMetrics``.
 
-The four pure-math functions are at the top of the file — they take
-numpy arrays and have no I/O. They're the most-reviewed code in any
-fintech interview, so the implementations are deliberately textbook:
-historical-simulation VaR, annualized Sharpe with the daily-compounded
-risk-free rate, peak-to-trough max drawdown, and covariance-over-
-variance beta.
-
-`compute_risk()` is the orchestrator: it fetches daily closes from
-the ticks hypertable via `time_bucket('1 day', ...)`, weights returns
-by current market value, and packages the result into `RiskMetrics`.
+The pure functions live in :mod:`app.services.risk_metrics` so the
+math stays trivially testable. They are re-exported here for backward
+compatibility (older imports of ``from app.services.risk_service
+import beta`` keep working).
 """
 from __future__ import annotations
 
@@ -27,75 +22,29 @@ from app.core.constants import BENCHMARK
 from app.db.models import Position
 from app.repositories import portfolio_repo
 from app.schemas.risk import RiskMetrics
+from app.services.risk_metrics import (
+    beta,
+    max_drawdown,
+    sharpe_ratio,
+    var_historical,
+)
+
+__all__ = [
+    "compute_risk",
+    # Re-exported for backward compatibility; new code should import
+    # these from app.services.risk_metrics directly.
+    "beta",
+    "max_drawdown",
+    "sharpe_ratio",
+    "var_historical",
+]
 
 
-# ---------------------------------------------------------------------
-# Pure-math functions — unit-tested in tests/unit/test_risk_metrics.py
-# ---------------------------------------------------------------------
+# --- SQL --------------------------------------------------------------
 
-def var_historical(
-    returns: np.ndarray, confidence: float, portfolio_value: float
-) -> float:
-    """Historical-simulation Value-at-Risk in dollars.
-
-    Returns a positive number: the loss at the given confidence level.
-    E.g. var_95 = 1_000 means there is a 5% chance of losing at least
-    $1,000 in one day.
-    """
-    if len(returns) < 2:
-        return float("nan")
-    percentile = (1.0 - confidence) * 100.0
-    var_return = float(np.percentile(returns, percentile))
-    # Negate so a typical (negative) left-tail return becomes a positive
-    # dollar loss; convention matches Basel reports.
-    return -var_return * portfolio_value
-
-
-def sharpe_ratio(
-    returns: np.ndarray, rf_annual: float, periods_per_year: int = 252
-) -> float:
-    """Annualized Sharpe ratio with daily-compounded risk-free rate."""
-    if len(returns) < 2:
-        return float("nan")
-    rf_daily = (1.0 + rf_annual) ** (1.0 / periods_per_year) - 1.0
-    excess = returns - rf_daily
-    sigma = float(excess.std(ddof=1))
-    if sigma == 0:
-        return float("nan")
-    return float(excess.mean() / sigma * math.sqrt(periods_per_year))
-
-
-def max_drawdown(prices: np.ndarray) -> float:
-    """Maximum peak-to-trough drawdown, as a positive fraction.
-
-    0.25 means a 25% peak-to-trough decline.
-    """
-    if len(prices) < 2:
-        return float("nan")
-    running_peak = np.maximum.accumulate(prices)
-    drawdowns = (running_peak - prices) / running_peak
-    return float(drawdowns.max())
-
-
-def beta(returns: np.ndarray, benchmark: np.ndarray) -> float:
-    """Portfolio beta: cov(returns, benchmark) / var(benchmark)."""
-    if len(returns) < 2 or len(benchmark) < 2:
-        return float("nan")
-    if len(returns) != len(benchmark):
-        n = min(len(returns), len(benchmark))
-        returns = returns[-n:]
-        benchmark = benchmark[-n:]
-    bench_var = float(benchmark.var(ddof=1))
-    if bench_var == 0:
-        return float("nan")
-    cov = float(np.cov(returns, benchmark, ddof=1)[0][1])
-    return cov / bench_var
-
-
-# ---------------------------------------------------------------------
-# Orchestrator — fetches data and runs the math above.
-# ---------------------------------------------------------------------
-
+# TimescaleDB's first()/last() aggregates rather than a window subquery
+# — they're built precisely for "the OHLC of a bar" and produce a
+# single index-only group scan.
 _DAILY_CLOSE_SQL = text(
     """
     SELECT
@@ -125,14 +74,16 @@ async def _fetch_daily_closes(
     ).sort_index()
 
 
+# --- Orchestrator -----------------------------------------------------
+
 async def compute_risk(
     session: AsyncSession,
     redis: Redis,
     portfolio_id: int,
     lookback_days: int | None = None,
 ) -> RiskMetrics | None:
-    """Compute all four metrics. Returns None when the portfolio
-    doesn't exist; returns RiskMetrics with NULL fields when there's
+    """Compute all four metrics. Returns None when the portfolio doesn't
+    exist; returns ``RiskMetrics`` with NULL fields when there's
     insufficient history."""
     lookback = lookback_days or settings.RISK_LOOKBACK_DAYS
 
@@ -171,11 +122,14 @@ async def compute_risk(
     if not weights:
         return _empty(portfolio_id, lookback, now)
 
-    # Weighted portfolio daily returns.
+    # Weighted portfolio daily returns. Generator + builtin sum() returns
+    # int(0) on empty — guard with a default DataFrame column.
+    matching = [sym for sym in weights if sym in returns_df.columns]
+    if not matching:
+        return _empty(portfolio_id, lookback, now)
     port_returns = sum(
-        returns_df[sym] * w
-        for sym, w in weights.items()
-        if sym in returns_df.columns
+        (returns_df[sym] * weights[sym] for sym in matching),
+        start=pd.Series(0.0, index=returns_df.index),
     )
     port_returns_arr = port_returns.to_numpy(dtype=float)
 
@@ -206,6 +160,8 @@ async def compute_risk(
     )
 
 
+# --- Helpers ----------------------------------------------------------
+
 def _weights(
     positions: list[Position], latest_prices: pd.Series
 ) -> dict[str, float]:
@@ -227,8 +183,8 @@ def _empty(portfolio_id: int, lookback: int, now: datetime) -> RiskMetrics:
     )
 
 
-def _clean(x: float) -> float | None:
-    """NaN/inf → None for clean JSON serialization."""
+def _clean(x: float | None) -> float | None:
+    """NaN/inf → None for clean JSON serialisation."""
     if x is None or math.isnan(x) or math.isinf(x):
         return None
     return float(x)
