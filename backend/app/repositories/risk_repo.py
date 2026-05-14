@@ -1,12 +1,11 @@
 """Risk snapshot persistence."""
 from __future__ import annotations
 
-from decimal import Decimal
-
 from sqlalchemy import desc, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.models import RiskSnapshot
+from app.db.util import to_decimal
 from app.schemas.risk import RiskMetrics
 
 
@@ -15,11 +14,11 @@ async def save_snapshot(
 ) -> RiskSnapshot:
     snap = RiskSnapshot(
         portfolio_id=metrics.portfolio_id,
-        var_95=_dec(metrics.var_95),
-        var_99=_dec(metrics.var_99),
-        sharpe=_dec(metrics.sharpe),
-        max_drawdown=_dec(metrics.max_drawdown),
-        beta=_dec(metrics.beta),
+        var_95=to_decimal(metrics.var_95),
+        var_99=to_decimal(metrics.var_99),
+        sharpe=to_decimal(metrics.sharpe),
+        max_drawdown=to_decimal(metrics.max_drawdown),
+        beta=to_decimal(metrics.beta),
         calculated_at=metrics.calculated_at,
     )
     session.add(snap)
@@ -54,9 +53,3 @@ async def get_history(
         .limit(limit)
     )
     return list(reversed(list(res.scalars())))
-
-
-def _dec(x: float | None) -> Decimal | None:
-    if x is None:
-        return None
-    return Decimal(str(x))

@@ -3,11 +3,11 @@ from __future__ import annotations
 
 from collections.abc import Iterable
 from datetime import datetime, timezone
-from decimal import Decimal
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.db.util import to_decimal
 from app.ingestion.base import Tick
 from app.schemas.tick import OHLCVBar
 
@@ -52,14 +52,12 @@ async def insert_ticks(session: AsyncSession, ticks: Iterable[Tick]) -> int:
         {
             "symbol": t.symbol,
             "ts": datetime.fromtimestamp(t.ts, tz=timezone.utc),
-            # Decimal(str(...)) — going through str avoids the
-            # float→Decimal precision-leak (Decimal(0.1) != Decimal('0.1')).
-            "open": Decimal(str(t.open)),
-            "high": Decimal(str(t.high)),
-            "low": Decimal(str(t.low)),
-            "close": Decimal(str(t.close)),
+            "open": to_decimal(t.open),
+            "high": to_decimal(t.high),
+            "low": to_decimal(t.low),
+            "close": to_decimal(t.close),
             "volume": int(t.volume),
-            "vwap": Decimal(str(t.vwap)),
+            "vwap": to_decimal(t.vwap),
         }
         for t in ticks
     ]
