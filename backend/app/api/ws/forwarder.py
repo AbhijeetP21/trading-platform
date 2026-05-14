@@ -6,18 +6,33 @@ one-liner.
 
 Backpressure: a 1s send timeout drops slow clients rather than
 buffering unbounded.
+Capacity:    a process-wide cap (see ``limiter``) rejects new
+             connections once 200 are in flight.
 """
 from __future__ import annotations
 
 import asyncio
 
-from fastapi import WebSocket, WebSocketDisconnect
+from fastapi import WebSocket, WebSocketDisconnect, status
 from loguru import logger
 
+from app.api.ws import limiter
 from app.pubsub.redis_client import get_redis
 
 
 async def forward_channel(websocket: WebSocket, channel: str) -> None:
+    if not limiter.acquire():
+        # 1013 = "Try Again Later" — semantically right for capacity.
+        await websocket.close(
+            code=status.WS_1013_TRY_AGAIN_LATER,
+            reason="server at WebSocket capacity",
+        )
+        logger.warning(
+            "ws: rejected at capacity | channel={c} active={n}",
+            c=channel, n=limiter.active_count(),
+        )
+        return
+
     await websocket.accept()
     redis = await get_redis()
     pubsub = redis.pubsub()
@@ -39,6 +54,7 @@ async def forward_channel(websocket: WebSocket, channel: str) -> None:
         pass
     finally:
         # Always release subscriber state — leaking pubsubs eventually
-        # exhausts the redis pool.
+        # exhausts the redis pool. Same for the connection slot.
         await pubsub.unsubscribe(channel)
         await pubsub.aclose()
+        limiter.release()

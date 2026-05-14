@@ -12,6 +12,7 @@ import asyncio
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect, status
 from loguru import logger
 
+from app.api.ws import limiter
 from app.db.session import SessionLocal
 from app.pubsub.channels import tick_channel
 from app.pubsub.redis_client import get_redis
@@ -25,6 +26,21 @@ router = APIRouter()
 async def ws_portfolio(
     websocket: WebSocket, portfolio_id: int
 ) -> None:
+    # Honour the process-wide WS cap shared with forward_channel.
+    if not limiter.acquire():
+        await websocket.close(
+            code=status.WS_1013_TRY_AGAIN_LATER,
+            reason="server at WebSocket capacity",
+        )
+        return
+
+    try:
+        await _serve(websocket, portfolio_id)
+    finally:
+        limiter.release()
+
+
+async def _serve(websocket: WebSocket, portfolio_id: int) -> None:
     await websocket.accept()
 
     async with SessionLocal() as session:

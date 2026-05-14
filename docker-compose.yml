@@ -12,7 +12,10 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trading}
       POSTGRES_DB: ${POSTGRES_DB:-trading}
     ports:
-      - "5432:5432"
+      # Bound to 127.0.0.1 so the DB isn't reachable from outside
+      # the host on a VPS / public docker setup. Comment out if you
+      # need to connect from a peer LAN machine.
+      - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -27,7 +30,7 @@ services:
     container_name: trading-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     command: ["redis-server", "--appendonly", "yes"]
@@ -56,7 +59,10 @@ services:
       redis:
         condition: service_healthy
     ports:
-      - "8000:8000"
+      # Backend is also bound to localhost — the frontend reaches it
+      # over the compose network (proxy_pass http://backend:8000) so
+      # the public surface is only the nginx port below.
+      - "127.0.0.1:8000:8000"
 
   frontend:
     build:
