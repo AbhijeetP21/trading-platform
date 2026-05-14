@@ -25,10 +25,13 @@ COPY . .
 
 EXPOSE 8000
 
-# Health probe used by compose `depends_on: condition: service_healthy`.
-# Long retries to cover the first-boot seed step (yfinance can take 30s).
+# Readiness probe used by compose `depends_on: condition: service_healthy`.
+# /ready verifies DB + Redis (unlike /health which is a bare liveness
+# check), so the frontend isn't released until the backend can actually
+# serve real traffic. Long retries cover the first-boot seed step
+# (yfinance can take 30s).
 HEALTHCHECK --interval=5s --timeout=3s --retries=30 --start-period=10s \
-    CMD curl -fsS http://localhost:8000/health || exit 1
+    CMD curl -fsS http://localhost:8000/ready || exit 1
 
 # Container start sequence:
 #   1. alembic upgrade head (idempotent — safe on existing DBs)

@@ -90,6 +90,7 @@ app.add_middleware(
 )
 
 
+app.include_router(meta_router.router)
 app.include_router(tickers_router.router)
 app.include_router(portfolios_router.router)
 app.include_router(risk_router.router)
@@ -98,9 +99,3 @@ app.include_router(ws_ticks_router.router)
 app.include_router(ws_orderbook_router.router)
 app.include_router(ws_portfolio_router.router)
 app.include_router(ws_alerts_router.router)
-
-
-@app.get("/health", tags=["meta"])
-async def health() -> dict[str, str]:
-    """Liveness probe — fast, no DB or Redis dependency."""
-    return {"status": "ok"}
